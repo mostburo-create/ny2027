@@ -641,6 +641,92 @@
                 text-align: center;
             }
         }
+		
+		@media (max-height: 520px) and (orientation: landscape) {
+    #hud-top {
+        flex-wrap: nowrap;
+        padding: 3px 6px;
+        gap: 6px;
+    }
+
+    .stat-group {
+        width: auto;
+        flex: 1 1 auto;
+        min-width: 0;
+        padding: 2px 6px;
+        gap: 8px;
+        justify-content: flex-start;
+    }
+
+    .stat-item {
+        min-width: 0;
+        flex-direction: row;
+        align-items: baseline;
+        gap: 4px;
+    }
+
+    .stat-label {
+        font-size: 9px;
+    }
+
+    .stat-val {
+        font-size: 12px;
+    }
+
+    #diff-select-hud {
+        font-size: 10px;
+        padding: 1px 4px;
+    }
+
+    /* Кнопки звука, меню, 1x и волны — вертикальным доком справа поверх карты */
+    .top-controls {
+        position: fixed;
+        top: 40px;
+        right: 6px;
+        width: auto;
+        flex-direction: column;
+        gap: 4px;
+        z-index: 30;
+    }
+
+    .hud-small-btn,
+    #wave-btn {
+        width: 38px;
+        height: 34px;
+        padding: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 14px;
+        flex: none;
+    }
+
+    /* Прозрачный футер, когда карточки свёрнуты */
+    #hud-bottom {
+        padding: 4px 6px;
+        background: rgba(11, 17, 32, 0.72);
+    }
+
+    #hud-bottom.collapsed {
+        background: transparent;
+        backdrop-filter: none;
+        border-top-color: transparent;
+        pointer-events: none;
+    }
+
+    #hud-bottom.collapsed .tabs {
+        pointer-events: auto;
+        width: auto;
+        max-width: calc(100% - 54px);
+        align-self: flex-start;
+        background: rgba(11, 17, 32, 0.58);
+        backdrop-filter: blur(4px);
+        padding: 3px;
+        border-radius: 8px;
+        border: 1px solid rgba(51, 65, 85, 0.75);
+    }
+}
+
 
 
 
