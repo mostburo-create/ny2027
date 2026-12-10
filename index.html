@@ -2509,16 +2509,52 @@ const BG_IMAGES = LEVEL_BACKGROUNDS.map(src => {
     // ==========================================
     // INPUT HANDLING
     // ==========================================
-    canvas.addEventListener('pointermove', (e) => {
+        const TOUCH_PLACE_OFFSET_Y = 36;
+
+    function pointerToWorld(e) {
         const pt = screenToWorld(e.clientX, e.clientY);
+        if (e.pointerType === 'touch' && STATE.selectedHireType) {
+            return { x: pt.x, y: pt.y - TOUCH_PLACE_OFFSET_Y };
+        }
+        return pt;
+    }
+
+    function placeSelectedUnit(x, y) {
+        const cfg = UNIT_TYPES[STATE.selectedHireType];
+        if (!cfg) return;
+        if (STATE.authority < cfg.cost) {
+            showToast('Недостаточно авторитета!');
+            return;
+        }
+        if (!isValidPlacement(x, y)) {
+            showToast('Нельзя ставить на проезжую часть, опору или другого спеца!');
+            return;
+        }
+        STATE.authority -= cfg.cost;
+        towers.push({
+            typeKey: STATE.selectedHireType,
+            tierIdx: 0,
+            x,
+            y,
+            cooldown: 0,
+            totalInvested: cfg.cost
+        });
+        showToast(`Нанят: ${cfg.tiers[0].title} (${renderStars(1)})`);
+        cancelHireSelection();
+        updateUI();
+    }
+
+    canvas.addEventListener('pointermove', (e) => {
+        const pt = pointerToWorld(e);
         STATE.mouseX = pt.x;
         STATE.mouseY = pt.y;
         STATE.mouseInCanvas = true;
     });
 
-
-    canvas.addEventListener('pointerleave', () => {
-        STATE.mouseInCanvas = false;
+    canvas.addEventListener('pointerleave', (e) => {
+        if (e.pointerType !== 'touch') {
+            STATE.mouseInCanvas = false;
+        }
     });
 
     canvas.addEventListener('contextmenu', (e) => {
@@ -2532,36 +2568,23 @@ const BG_IMAGES = LEVEL_BACKGROUNDS.map(src => {
 
     canvas.addEventListener('pointerdown', (e) => {
         if (e.button !== 0 || STATE.gameOver || STATE.inMenu) return;
-        const pt = screenToWorld(e.clientX, e.clientY);
+        const pt = pointerToWorld(e);
         const x = pt.x;
         const y = pt.y;
 
         if (STATE.selectedHireType) {
-            const cfg = UNIT_TYPES[STATE.selectedHireType];
-            if (STATE.authority < cfg.cost) {
-                showToast('Недостаточно авторитета!');
+            if (e.pointerType === 'touch') {
+                STATE.mouseX = x;
+                STATE.mouseY = y;
+                STATE.mouseInCanvas = true;
+                canvas.setPointerCapture(e.pointerId);
                 return;
             }
-            if (!isValidPlacement(x, y)) {
-                showToast('Нельзя ставить на проезжую часть, опору или другого спеца!');
-                return;
-            }
-            STATE.authority -= cfg.cost;
-            towers.push({
-                typeKey: STATE.selectedHireType,
-                tierIdx: 0,
-                x,
-                y,
-                cooldown: 0,
-                totalInvested: cfg.cost
-            });
-            showToast(`Нанят: ${cfg.tiers[0].title} (${renderStars(1)})`);
-            cancelHireSelection();
-            updateUI();
+            placeSelectedUnit(x, y);
             return;
         }
 
-               const hitRadius = e.pointerType === 'touch' ? 32 : 24;
+        const hitRadius = e.pointerType === 'touch' ? 32 : 24;
         for (const t of towers) {
             if (Math.hypot(x - t.x, y - t.y) <= hitRadius) {
                 openInspector(t);
@@ -2572,6 +2595,22 @@ const BG_IMAGES = LEVEL_BACKGROUNDS.map(src => {
 
         if (STATE.playerCooldown <= 0) {
             firePlayerRemark(x, y);
+        }
+    });
+
+    canvas.addEventListener('pointerup', (e) => {
+        if (e.pointerType !== 'touch' || !STATE.selectedHireType) return;
+        if (STATE.gameOver || STATE.inMenu) return;
+        const pt = pointerToWorld(e);
+        STATE.mouseX = pt.x;
+        STATE.mouseY = pt.y;
+        placeSelectedUnit(pt.x, pt.y);
+        STATE.mouseInCanvas = false;
+    });
+
+    canvas.addEventListener('pointercancel', (e) => {
+        if (e.pointerType === 'touch') {
+            STATE.mouseInCanvas = false;
         }
     });
 
@@ -2668,6 +2707,10 @@ const BG_IMAGES = LEVEL_BACKGROUNDS.map(src => {
                 } else {
                     closeInspector();
                     STATE.selectedHireType = u.id;
+                    if (window.matchMedia('(pointer: coarse), (max-width: 768px)').matches) {
+                        hudBottom.classList.add('collapsed');
+                        toggleBottomBtn.textContent = '🔼';
+                    }
                     showToast(`Кликните по площадке: ${u.tiers[0].title}`);
                     renderPanels();
                 }
