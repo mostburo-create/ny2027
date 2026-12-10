@@ -642,7 +642,7 @@
             }
         }
 		
-		@media (max-height: 520px) and (orientation: landscape) {
+		@media (max-height: 600px) and (orientation: landscape) {
     #hud-top {
         flex-wrap: nowrap;
         padding: 3px 6px;
@@ -1801,7 +1801,11 @@ const BG_IMAGES = LEVEL_BACKGROUNDS.map(src => {
     // Фиксированный размер игрового мира (не зависит от поворота экрана и панели)
     const WORLD_W = 1000;
     const WORLD_H = 560;
-    const VIEW = { scale: 1, offsetX: 0, offsetY: 0 };
+    const VIEW = { scale: 1, offsetX: 0, offsetY: 0, dpr: 1 };
+
+    function clamp(v, min, max) {
+        return Math.max(min, Math.min(max, v));
+    }
 
     let WAYPOINTS = [];
     const ROAD_WIDTH = 44;
@@ -1899,23 +1903,51 @@ const BG_IMAGES = LEVEL_BACKGROUNDS.map(src => {
     // RESIZE & PATH SCALING
     // ==========================================
     function resizeCanvas() {
-        canvas.width = wrapper.clientWidth;
-        canvas.height = wrapper.clientHeight;
+        const cssW = wrapper.clientWidth;
+        const cssH = wrapper.clientHeight;
+        VIEW.dpr = Math.min(window.devicePixelRatio || 1, 2);
 
-        // Вписываем мир 1000x560 в текущий экран с сохранением пропорций
-        VIEW.scale = Math.min(canvas.width / WORLD_W, canvas.height / WORLD_H);
-        VIEW.offsetX = (canvas.width - WORLD_W * VIEW.scale) / 2;
-        VIEW.offsetY = (canvas.height - WORLD_H * VIEW.scale) / 2;
+        canvas.width = Math.round(cssW * VIEW.dpr);
+        canvas.height = Math.round(cssH * VIEW.dpr);
+        canvas.style.width = `${cssW}px`;
+        canvas.style.height = `${cssH}px`;
 
-        // Точки маршрута строятся строго в координатах мира — повороты экрана их не трогают
         const lvl = getCurrentLevel();
         WAYPOINTS = lvl.waypoints.map(p => ({
             x: p.x * WORLD_W,
             y: Math.max(36, Math.min(WORLD_H - 34, p.y * WORLD_H))
         }));
+
+        const fitScale = Math.min(cssW / WORLD_W, cssH / WORLD_H);
+        const mobileLandscape = window.matchMedia('(pointer: coarse) and (orientation: landscape)').matches;
+
+        if (!mobileLandscape) {
+            VIEW.scale = fitScale;
+            VIEW.offsetX = (cssW - WORLD_W * VIEW.scale) / 2;
+            VIEW.offsetY = (cssH - WORLD_H * VIEW.scale) / 2;
+            return;
+        }
+
+        const scale = cssW / WORLD_W;
+        VIEW.scale = scale;
+        VIEW.offsetX = 0;
+
+        const minOffsetY = cssH - WORLD_H * scale;
+        if (minOffsetY >= 0) {
+            VIEW.offsetY = minOffsetY / 2;
+            return;
+        }
+
+        const minWpY = Math.min(...WAYPOINTS.map(p => p.y));
+        const safeTopWorldY = Math.max(0, minWpY - 46);
+        VIEW.offsetY = clamp(-safeTopWorldY * scale, minOffsetY, 0);
     }
 
-    window.addEventListener('resize', resizeCanvas);
+    window.addEventListener('resize', () => {
+        resizeCanvas();
+        updateUI();
+    });
+
 
     // ==========================================
     // HELPERS
@@ -2830,7 +2862,14 @@ const BG_IMAGES = LEVEL_BACKGROUNDS.map(src => {
         document.getElementById('diff-select-hud').value = STATE.difficultyKey;
 
         const waveBtn = document.getElementById('wave-btn');
-        if (STATE.waveActive) {
+        const compactHud = window.matchMedia('(max-height: 600px) and (orientation: landscape)').matches;
+        if (compactHud) {
+            waveBtn.textContent = STATE.waveActive ? '⏳' : '▶️';
+            waveBtn.title = STATE.waveActive
+                ? `Идёт проверка (Волна ${STATE.wave})...`
+                : `Начать проверку (Волна ${STATE.wave + 1})`;
+            waveBtn.disabled = STATE.waveActive;
+        } else if (STATE.waveActive) {
             waveBtn.textContent = `Идёт проверка (Волна ${STATE.wave})...`;
             waveBtn.disabled = true;
         } else {
@@ -3372,9 +3411,10 @@ const BG_IMAGES = LEVEL_BACKGROUNDS.map(src => {
     function draw() {
         const lvl = getCurrentLevel();
         const diff = getDifficulty();
+        ctx.setTransform(VIEW.dpr, 0, 0, VIEW.dpr, 0, 0);
         ctx.globalAlpha = 1;
         ctx.fillStyle = '#090f1d';
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.fillRect(0, 0, wrapper.clientWidth, wrapper.clientHeight);
 
         ctx.save();
         ctx.translate(VIEW.offsetX, VIEW.offsetY);
